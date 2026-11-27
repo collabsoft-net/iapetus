@@ -3,12 +3,18 @@ import { CloudSchedulerClient } from '@google-cloud/scheduler/build/src/v1beta1/
 export const scheduler = new CloudSchedulerClient();
 
 export const getParent = (): string => {
-  if (!process.env.FB_PROJECTID) throw new Error('Required environment variable FB_PROJECTID is undefined');
-  return scheduler.locationPath(process.env.FB_PROJECTID, 'europe-west1');
+  const projectId = getProjectId();
+  if (!projectId || projectId.length <= 0) throw new Error('Unable to determine the Google Cloud project ID');
+  return scheduler.locationPath(projectId, 'europe-west1');
 }
 
-export const getName = (clientKey: string, id: string): string => {
-  return `${getParent()}/jobs/${clientKey}-${id}`;
+export const getNameFromIdentifier = (identifier: string): string => {
+  return `${getParent()}/jobs/${identifier}`;
+}
+
+export const getIdentifierFromName = (name: string): string => {
+  return name.split('/').pop() || '';
+}
 }
 
 export const hasJob = async (name: string): Promise<boolean> => {
@@ -26,9 +32,13 @@ export const deleteJob = async (name: string): Promise<void> => {
   }
 }
 
-export const unscheduleJob = async (clientKey: string, id: string): Promise<void> => {
-  if (!process.env.FB_PROJECTID) throw new Error('Required environment variable FB_PROJECTID is undefined');
-  const name = getName(clientKey, id);
+export const unscheduleJob = async (identifier: string): Promise<void> => {
+  const projectId = getProjectId();
+  if (!projectId || projectId.length <= 0) throw new Error('Unable to determine the Google Cloud project ID');
+  const name = getNameFromIdentifier(identifier);
   await deleteJob(name);
 }
 
+const getProjectId = (): string|undefined => {
+  return process.env.FB_PROJECTID || process.env.GCP_PROJECT || process.env.GCLOUD_PROJECT;
+}
